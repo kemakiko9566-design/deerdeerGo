@@ -14,8 +14,9 @@ for(const group of ['cast','props','shops'])for(const f of fs.readdirSync('asset
  assets[id]=online?'./models/'+id+'.glb':'data:model/gltf-binary;base64,'+b.toString('base64')
 }
 for(const f of fs.readdirSync('assets/cards'))fs.copyFileSync('assets/cards/'+f,'dist/'+f)
-const scripts=['ui/hud','core/race','view/local','view/motion'].map(id=>read('src/'+id+'.js')).join('\n')
+const scripts=['ui/hud','core/race','view/local','view/motion','view/market','view/menu'].map(id=>read('src/'+id+'.js')).join('\n')
 const icons=Object.fromEntries(fs.readdirSync('assets/cards').map(f=>[f,'data:image/svg+xml;base64,'+fs.readFileSync('assets/cards/'+f).toString('base64')]))
 const entry=read('src/view/play.js').replace(/<a href="cards.html">.*?<\/a>/,'').replace("card'+i+'.svg",()=>"'+"+JSON.stringify(icons)+"['card'+i+'.svg']+'").replace('reset();requestAnimationFrame(draw)',()=>scripts+'\nreset();requestAnimationFrame(draw)')
-fs.writeFileSync('dist/index.html',read('src/ui/shell.html').replace(/<a [^>]*href="..\/README.md"[^>]*>.*?<\/a>/,'')+read('src/ui/hud.html')+'<script type="module">'+lib.replaceAll('</script','<\\/script')+'\nconst {T,GLTFLoader,MeshoptDecoder}=engine;const assets='+JSON.stringify(assets)+',roles='+read('src/roles.json')+';\n'+entry+'</script>')
+const ui=read('src/ui/menu.html').replace(/@(\w+)\.webp/g,(_,name)=>'data:image/webp;base64,'+fs.readFileSync('assets/ui/'+name+'.webp').toString('base64'))
+fs.writeFileSync('dist/index.html',read('src/ui/shell.html').replace(/<a [^>]*href="..\/README.md"[^>]*>.*?<\/a>/,'')+read('src/ui/hud.html')+ui+'<script type="module">'+lib.replaceAll('</script','<\\/script')+'\nconst {T,GLTFLoader,MeshoptDecoder}=engine;const assets='+JSON.stringify(assets)+',roles='+read('src/roles.json')+';\n'+entry+'</script>')
 fs.copyFileSync('node_modules/three/LICENSE','dist/THREE-LICENSE.txt')

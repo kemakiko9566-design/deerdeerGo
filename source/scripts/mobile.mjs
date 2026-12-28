@@ -1,3 +1,4 @@
+import {bakeShops} from './bake-shops.mjs'
 import fs from 'node:fs'
 import {NodeIO,Logger} from '@gltf-transform/core'
 import {ALL_EXTENSIONS} from '@gltf-transform/extensions'
@@ -13,6 +14,7 @@ for(const group of ['cast','shops','props']){
  const fileIn='assets/'+group+'/'+file
  const doc=await io.read(fileIn)
  doc.setLogger(new Logger(Logger.Verbosity.ERROR))
+ if(group==='shops')bakeShops(doc)
  const side=group==='cast'?768:512
  await doc.transform(textureCompress({encoder:sharp,targetFormat:'webp',quality:82,resize:[side,side]}),meshopt({encoder:MeshoptEncoder,level:'medium'}))
  const data=await io.writeBinary(doc)

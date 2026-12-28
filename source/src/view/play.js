@@ -1,6 +1,6 @@
-const $=s=>document.querySelector(s),root=$('main'),scene=new T.Scene(),camera=new T.PerspectiveCamera(56,1,.05,105),renderer=new T.WebGLRenderer({antialias:true})
+const $=s=>document.querySelector(s),root=$('main'),scene=new T.Scene(),camera=new T.PerspectiveCamera(56,1,.05,105),renderer=new T.WebGLRenderer({antialias:true,alpha:true})
 root.prepend(renderer.domElement)
-function fit(){let w=root.clientWidth,h=root.clientHeight;renderer.setPixelRatio(Math.min(1.5,devicePixelRatio));renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
+function fit(){let w=root.clientWidth,h=renderer.domElement.clientHeight||root.clientHeight;renderer.setPixelRatio(Math.min(1.5,devicePixelRatio));renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
 fit();window.onresize=fit
 camera.position.set(0,3.1,6);camera.lookAt(0,1,-5.7)
 const sun=new T.DirectionalLight(0xffecd5,2.2);sun.position.set(-5,10,3);scene.add(sun,new T.HemisphereLight(0xfffaff,0xf3dabb,1.82))
@@ -15,21 +15,22 @@ function comic(m){
  m.onBeforeCompile=shader=>{
  shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
  vec3 Nink=normalize(normal);
- float keyInk=dot(Nink,normalize(vec3(-.55,.76,.4)));
- float bandInk=.56+.29*smoothstep(-.05,.0,keyInk)+.27*smoothstep(.60,.65,keyInk);
- float edgeInk=smoothstep(.075,.16,abs(dot(Nink,normalize(vViewPosition))));
- vec3 hueInk=mix(vec3(dot(diffuseColor.rgb,vec3(.3,.59,.11))),diffuseColor.rgb,1.19);
+ float keyInk=dot(Nink,normalize(vec3(-.54,.76,.48)));
+ float bandInk=.66+.28*smoothstep(-.14,.08,keyInk)+.23*smoothstep(.48,.72,keyInk);
+ float edgeInk=.32+.68*smoothstep(.014,.085,abs(dot(Nink,normalize(vViewPosition))));
+ vec3 hueInk=mix(vec3(dot(diffuseColor.rgb,vec3(.3,.59,.11))),diffuseColor.rgb,1.06);
  vec2 cellInk=mod(gl_FragCoord.xy,5.)-2.5;
  float dotInk=(1.-smoothstep(.7,1.4,length(cellInk)))*(1.-step(.0,keyInk));
- outgoingLight=mix(vec3(.021,.011,.028),max(vec3(.0),hueInk)*bandInk*(1.-.24*dotInk)+vec3(.015,.008,.019)*(1.-step(.0,keyInk)),edgeInk);
+ outgoingLight=mix(vec3(.021,.011,.028),max(vec3(.0),hueInk)*bandInk*mix(vec3(.91,.90,1.06),vec3(1.14,1.01,.88),smoothstep(-.25,.62,keyInk))*(1.-.13*dotInk)+vec3(.015,.008,.019)*(1.-step(.0,keyInk)),edgeInk);
  #include <opaque_fragment>
  `)
  }
  return m
 }
 function shape(p,c,x,y,z,w,h,d,geo=cube){let m=new T.Mesh(geo,mats[c]??=comic(new T.MeshStandardMaterial({color:c,flatShading:true})));m.scale.set(w,h,d);m.position.set(x,y,z);p.add(m);return m}
+let pendingProps=[]
 const cache={},loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
-async function source(id){return cache[id]??=loader.loadAsync(assets[id])}
+async function source(id){return cache[id]??=loader.loadAsync(assets[id]).catch(e=>{delete cache[id];throw e})}
 function prep(obj,size){
  obj.traverse(o=>{if(o.isMesh)comic(o.material)})
  const g=new T.Group(),b=new T.Box3().setFromObject(obj),v=b.getSize(new T.Vector3())
@@ -37,7 +38,8 @@ function prep(obj,size){
 }
 function prop(p,id,a,b,c,s,r=0){
  const g=group(p);g.position.set(a,b,c);g.rotation.y=r
- source(id).then(res=>g.add(prep(res.scene.clone(),s)))
+ const task=source(id).then(res=>g.add(prep(res.scene.clone(),s)))
+ if(p===path&&phase==='loading')pendingProps.push(task)
  return g
 }
 function beep(freq,dur=.09,end=freq*.6){if(!sound)return
@@ -50,8 +52,10 @@ const shops=['ruyi','yuanji','duola','wonton','feiyi','pot','jiliu','zhong','cak
 const mapColor=[0xffdfb1,0xd2ecbf,0xb4def7,0x9ae4ff,0x333465]
 const road=[0x77736c,0xb29e79,0x637484,0xebc680,0x343452]
 function build(){
- street.clear();events=[];scene.background=new T.Color(mapColor[theme]);scene.fog=new T.Fog(mapColor[theme],14,48)
- shape(street,road[theme],0,-.11,-20,6.4,.2,64)
+ for(const m of path.children)if(m.isInstancedMesh)m.dispose()
+ pendingProps=[];street.clear();events=[];scene.background=new T.Color(mapColor[theme]);scene.fog=new T.Fog(mapColor[theme],14,48)
+ const asphaltBase=shape(street,road[theme],0,-.11,-20,6.4,.2,64)
+ if(theme===0)marketStart(asphaltBase)
  shape(street,[0xc6b395,0x9bb34e,0x86a6ad,0x44bec7,0x225282][theme],0,-.24,-20,120,.25,80)
  path=group(street)
  for(let i=0;i<24;i++){
@@ -59,6 +63,7 @@ function build(){
  for(let a of [-1,1]){
  shape(path,0xffedb2,a,.006,z,.065,.012,2.6)
  shape(path,theme===4?0xffbe62:0xf7e6c3,a*3.08,.03,z,.14,.06,5)
+ if(!theme&&laneSize>2)marketDetails(path,i,a,z)
  const q=a*4.65
  if(theme===0){
  shape(path,i%2?0xc87c54:0xf2c28c,q,2.7,z,2.5,5.4,4.96)
@@ -81,9 +86,10 @@ function build(){
  }
  if(!demo||i>=12)continue;const kind=i%4===0?['scooter','banquet','drone','wet','lantern'][theme]:i%4===2?'barrier':i%4===1?'dumpling':'dorayaki'
  let line=(i%3-1)*2;if(kind==="drone")line=0
- const node=prop(path,kind,line,kind==='drone'?2.4:0,z,kind==='wet'?1.93:kind==='barrier'?1.34:kind==='banquet'?1.56:1.05)
- if(kind==='drone')prop(node,'box',0,-2.2,0,.82);events.push({kind,node,line,z:i===0?-60:z-5})
+ const node=prop(path,kind,line,kind==='drone'?2.4:0,z,kind==='scooter'?1.62:kind==='wet'?1.93:kind==='barrier'?1.34:kind==='banquet'?1.56:1.05)
+ if(kind==='drone')prop(node,'box',0,-2.2,0,.82);if(kind==='scooter')node.visible=false;events.push({kind,node,line,car:kind==='scooter'?planScooter(Math.random):null,z:i===0?-60:z-5})
  }
+ if(!demo)batchScenery()
 }
 async function character(id){
  const n=++token,res=await loader.loadAsync(assets[id])
@@ -103,7 +109,7 @@ async function character(id){
  shape(obj.getObjectByName('Head'),0xffefd2,a*.227,.124,.07,.19,.32,.21,cone).rotation.z=-a*1.1
  }}
 }
-function clearSkill(){scene.background.set(mapColor[theme]);deal.replaceChildren();fx.clear();fx.rotation.y=0;rings=[];timer=0;character(roles[index][1])}
+function clearSkill(){scene.background.set(mapColor[theme]);deal.replaceChildren();fx.clear();fx.rotation.y=0;rings=[];timer=0;return character(roles[index][1])}
 function skill(auto=false){if(fall&&!auto)return;
  if(timer>0)return;root.dataset.effect=String(index)
  timer=4;beep(240,.21,710);say(skills[index]+(demo?' · 演示':''))
@@ -168,16 +174,16 @@ function tumble(){
  fallTag.hidden=false;fallTag.style.setProperty('--done',Math.min(100,t/1.6*100)+'%')
  fallTag.textContent=(t<.34?'绊倒':t<1.09?'倒地':'起身')+' · '+(fall*.05).toFixed(1)+' 秒'
 }
-function reset(){if(!demo)return startRace();fall=guard=0;clock=distance=x=y=vy=slow=bump=lane=score=0;bag='';build();clearSkill();say(maps[theme])}
+function reset(){if(!demo)return phase==='init'?enterHome():launch();fall=guard=0;clock=distance=x=y=vy=slow=bump=lane=score=0;bag='';build();clearSkill();say(maps[theme])}
 $('#map').onchange=e=>{theme=+e.target.value;reset()}
 $('#role').onchange=e=>{index=+e.target.value;clearSkill();say(roles[index][2])}
-function input(d){if(!demo){if(!paused)race.move(me,d);return}if(paused||fall)return;if(!d){if(y===0&&vy===0){vy=6.8;beep(290,.12,550)}}else lane=Math.max(-1,Math.min(1,lane+d))}
+function input(d){if(!demo){if(!paused&&phase==="race")race.move(me,d);return}if(paused||fall)return;if(!d){if(y===0&&vy===0){vy=6.8;beep(290,.12,550)}}else lane=Math.max(-1,Math.min(1,lane+d))}
 $('#left').onclick=()=>input(-1);$('#right').onclick=()=>input(1);$('#up').onclick=()=>input(0);$('#skill').onclick=skill
 $('#eat').onclick=()=>{if(!bag)return say('先捡食物');let f=bag;bag='';score++;if(index===5)levels[5]=Math.min(200,levels[5]+(f==="饺子"?30:12));if(index===8&&f==="铜锣烧")levels[8]|=2;beep(540,.1,945);say('吃下 '+f);if(index===0&&f==='饺子'||index===2&&f==='铜锣烧'||index===8&&f==='铜锣烧')skill()}
 onkeydown=e=>{if(e.target.tagName==='SELECT'||paused)return;if(e.key==='ArrowLeft')input(-1);if(e.key==='ArrowRight')input(1);if(e.key==='ArrowUp')input(0)}
 let start
 renderer.domElement.onpointerdown=e=>{start=e;renderer.domElement.setPointerCapture(e.pointerId)}
-renderer.domElement.onpointerup=e=>{if(!start)return;const dx=e.clientX-start.clientX,dy=e.clientY-start.clientY;if(Math.abs(dx)>Math.abs(dy)&&Math.abs(dx)>24)input(Math.sign(dx));else if(dy< -24)input(0);start=null}
+renderer.domElement.onpointerup=e=>{if(!start||!demo&&phase!=="race")return;const dx=e.clientX-start.clientX,dy=e.clientY-start.clientY;if(Math.abs(dx)>Math.abs(dy)&&Math.abs(dx)>24)input(Math.sign(dx));else if(dy< -24)input(0);start=null}
 const deal=document.createElement('div');deal.id='deal';root.append(deal)
 const dialog=$('dialog')
 dialog.insertAdjacentHTML('afterbegin','<label>临时昵称<input id="nick" maxlength="10" placeholder="访客"></label>')
@@ -198,8 +204,18 @@ function step(){
  if(vy||y){y+=vy*dt-10*dt*dt;vy-=20*dt;if(y<=0){y=vy=0;bump=.13;beep(135)}}
  for(let e of events){
  let z=e.z+distance
- if(e.kind==="scooter"&&z>=-12&&e.z+old< -12){say("外卖车 · 注意避让");beep(920,.21,440)}
- if(z>8){e.z-=60;e.contact=false;e.node.visible=true;z-=60}
+ if(z>8){e.z-=60;e.contact=false;e.node.visible=!e.car;z-=60;if(e.car)e.car=planScooter(Math.random);e.broken=false}
+ if(e.car){
+ const c=e.car
+ rideScooter(c,-z/Math.max(.01,distance-old))
+ if(c.age===1){say(trafficSign(c));beep(920,.21,440)}
+ if(!c.age||c.age>=c.frames||e.contact||fall||y>.85||timer&&index===12)continue
+ if(scooterImpact(c,ox/laneSize,x/laneSize,e.z+old,z)!==null){
+ e.contact=true
+ if(timer&&index===0){e.broken=true;say('撞碎障碍')}else trip(e)
+ }
+ continue
+ }
  const k=e.kind,food=['dumpling','dorayaki','banquet','drone'].includes(k)
  const reach=food ? .68:0,from=e.z+old
  if(fall||!e.node.visible||e.contact||z< -reach||from>reach||y>.85||timer&&index===12)continue
@@ -218,12 +234,14 @@ function step(){
 let prev=performance.now(),acc=0
 function draw(now){
  requestAnimationFrame(draw)
- const dt=Math.min(.2,(now-prev)/1000);prev=now;if(paused)return
+ const dt=Math.min(.2,(now-prev)/1000);prev=now
+ if(!demo&&phase!=='race'){drawMenu(dt);return}
+ if(paused)return
  acc+=dt;while(acc>=.05&&!paused){if(demo)step();else raceStep();acc-=.05}
- if(!demo){renderRace(dt);return}
+ if(!demo){if(race.tick>=13)$('#countdown').hidden=true;renderRace(dt);return}
  const z=(distance+acc*ratio()*(slow>0?4.8:timer&&index===10?8:6))
- path.position.z=z%60
- for(let e of events)e.node.position.z=e.z+z-path.position.z
+ path.position.z=z%60;marketFrame(z)
+ for(let e of events){e.node.position.z=e.z+z-path.position.z;if(e.car&&!e.broken)showScooter(e.node,e.car)}
  body.position.x+= (x-body.position.x)*(1-Math.exp(-24*dt))
  body.position.z=0;body.position.y=y+(timer&&index===12?1+Math.sin(clock*4)*.12:timer&&index===1?Math.abs(Math.sin(timer*Math.PI*.75))*.53:0)
  body.rotation.y=front?0:Math.PI
@@ -257,7 +275,7 @@ dialog.insertAdjacentHTML('beforeend','<button id="room">房间预演</button><b
 if(!demo)for(const id of ['room','drop','write'])$('#'+id).hidden=true
 const lobby=$('#lobby'),sand=$('#sand'),reconnect=$('#reconnect'),ink=$('#ink'),ctx=ink.getContext('2d')
 let counting=false
-function pauseSync(){paused=counting||!!document.querySelector('dialog[open]')}
+function pauseSync(){paused=(!demo&&phase!=='race')||counting||!!document.querySelector('dialog[open]')}
 for(let d of [dialog,lobby,sand,reconnect])d.onclose=pauseSync
 function modal(d){dialog.close();paused=true;d.showModal()}
 $('#ban').add(new Option('不禁选','-1'));roles.forEach((r,i)=>$('#ban').add(new Option(r[2],i)))

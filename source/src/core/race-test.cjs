@@ -15,7 +15,8 @@ test('抢同一份、入包与点吃去重',()=>{
  r.players.slice(1).forEach(a=>a.cd=500);advance(r,120);assert.equal(p.active,0);assert.equal(p.lock,160)
 })
 test('打印扣费、冷却与三件完工',()=>{
- const r=quickRace(3),p=r.players[0];r.players.slice(1).forEach(a=>a.cd=500);p.bag={type:'dumpling'}
+ const r=quickRace(3),p=r.players[0];r.objects.find(o=>o.car).d=35; // keep the three printing sites clear of the crossing
+ r.players.slice(1).forEach(a=>a.cd=500);p.bag={type:'dumpling'}
  assert(r.use(p));assert(!r.use(p));assert.equal(p.cost,40);assert(p.bag);advance(r,20);assert.equal(p.charge,1)
  p.bag={type:'pork'};p.cd=0;p.lane=1;assert(r.use(p));assert.equal(p.bag,null);advance(r,20);p.cd=0;p.lane=-1;assert(r.use(p));advance(r,20);assert.equal(p.active,160)
 })
@@ -101,4 +102,38 @@ test('三人交错时只命中实际接触者，跳跃避让',()=>{
  assert.equal(p.hit-hits,jump?0:1)
  assert.equal(a.taken,0)
  }
+})
+
+test('外卖车同种子可重放，两端起步、匀速穿行并离场',()=>{
+ const cars=seed=>quickRace(0,seed).objects.filter(o=>o.car).map(o=>[o.d,o.car.dir,o.car.frames,o.car.lead])
+ assert.deepEqual(cars(71),cars(71));assert.notDeepEqual(cars(71),cars(72))
+ assert.equal(new Set(cars(71).map(c=>c[1])).size,2)
+ const r=quickRace(0),o=r.objects.find(o=>o.car),c=o.car
+ for(let i=0;i<130&&!c.age;i++)r.step()
+ assert.equal(c.age,1);assert(c.x*c.dir< -1.5)
+ for(let i=1;i<c.frames;i++){
+ const x=c.x;r.step();assert((c.x-x)*c.dir>0)
+ }
+ assert(c.x*c.dir>1.5);assert(!r.objects.includes(o))
+})
+test('横穿击中玩家和 AI，跳跃与错开位置安全，停住的角色也能被撞',()=>{
+ for(const mode of ['hit','jump','miss','frozen','ai']){
+ const r=quickRace(2),o=r.objects.find(o=>o.car),p=r.players[mode==='ai'?1:0]
+ Object.assign(o.car,{age:30,frames:62,x:-3.9/62,dir:1})
+ o.d=10
+ for(const q of r.players)q.d=2
+ p.d=9.8;p.x=p.lane=mode==='miss'?1:0
+ if(mode==='jump')p.jump=8
+ if(mode==='frozen')p.freeze=3
+ r.step()
+ assert.equal(p.falls,['hit','ai','frozen'].includes(mode)?1:0,mode)
+ assert(!o.used);advance(r,4);assert(p.falls<=1)
+ }
+})
+
+test('打印不占用即将横穿的路口，车经过后恢复',()=>{
+ const r=quickRace(3),p=r.players[0],o=r.objects.find(o=>o.car)
+ o.d=12
+ assert(!r.use(p));assert.equal(p.cd,0);assert.equal(p.cost,0)
+ o.used=true;assert(r.use(p))
 })

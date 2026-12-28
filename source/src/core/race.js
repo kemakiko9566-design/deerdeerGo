@@ -11,6 +11,30 @@ function runSpeed(p){
  const f=p.food
  return base*(f>=9000?1.05:f>=6000?1:f>=3000?.95:f>=1000?.85:f>=100?.7:.6)*(p.cost?.75:1)*(p.slow?.8:1)*(p.dash?1.32:1)*(p.active&&p.id===12?1.45:p.active&&[1,10].includes(p.id)?1.18:p.id===5&&p.food>6000?1.06:1)*(p.id===0&&p.active?(p.red?1.35:1.2):1)
 }
+// Distances use metres along the road and lanes across it. One tick is 50 ms.
+function planScooter(rand){
+ const dir=rand()<.5?1:-1,frames=49+Math.floor(rand()*16)
+ return {dir,frames,lead:Math.round(frames*(.39+rand()*.30)),age:0,x:-1.95*dir}
+}
+function rideScooter(car,etaTicks){
+ if(car.age>=car.frames||(!car.age&&etaTicks>car.lead))return
+ car.prev=car.x
+ car.x=car.dir*3.9*(++car.age/car.frames-.5)
+}
+// Sweep both moving centres through one tick, including a stopped or frozen runner.
+function scooterImpact(car,x0,x1,z0,z1){
+ const dx=x0-car.prev,vx=x1-car.x-dx,vz=z1-z0
+ let enter=0,exit=1
+ if(vz){
+ const a=(-.45-z0)/vz,b=(.45-z0)/vz
+ enter=Math.max(enter,Math.min(a,b));exit=Math.min(exit,Math.max(a,b))
+ }else if(Math.abs(z0)>.45)return null
+ if(vx){
+ const a=(-.46-dx)/vx,b=(.46-dx)/vx
+ enter=Math.max(enter,Math.min(a,b));exit=Math.min(exit,Math.max(a,b))
+ }else if(Math.abs(dx)>.46)return null
+ return enter<=exit?enter:null
+}
 function quickRace(id,seed=31,lineup=null){
  const pool=racers.filter(i=>i!==id)
  const rivals=lineup||[0,1,2].map((_,i)=>pool.splice(((seed+id*13+i*19)*7)%pool.length,1)[0])
@@ -35,10 +59,15 @@ function quickRace(id,seed=31,lineup=null){
  if(shop==='如意饭庄')foods.forEach((type,k)=>add(type,d+20+k*8,k%3-1,{feast:true}))
  }
  }
+ const crossings=[]
+ let nextCar=0
  for(let i=0;i<187;i++){
-  let d=12+i*24,line=i===0?0:Math.floor(rand()*3)-1
-  if(objects.some(o=>(o.shop||o.bonus||o.feast)&&Math.abs(o.d-d-11)<4))continue
-  add(i%3?'barrier':'scooter',d+11,Math.floor(rand()*3)-1)
+  const d=23+i*24+(i>=nextCar?Math.floor(rand()*9)-4:0)
+  if(objects.some(o=>(o.shop||o.bonus||o.feast)&&Math.abs(o.d-d)<4))continue
+  if(i>=nextCar){
+   crossings.push(add('scooter',d,null,{car:planScooter(rand)}))
+   nextCar=i+2+Math.floor(rand()*3)
+  }else add('barrier',d,Math.floor(rand()*3)-1)
  }
  const tell=(p,s)=>{if(!p.n)message=s}
  const rank=()=>players.slice().sort((a,b)=>b.d-a.d||a.last-b.last)
@@ -141,7 +170,7 @@ function quickRace(id,seed=31,lineup=null){
  act(p,'reach',12,a.x>=p.x?1:-1);p.taste={a,o:a.bag,due:tick+8};p.cd=120;tell(p,'试味中')
  }else if(p.id===3){
  const spot=p.d+12
- if(objects.some(o=>o.line===p.lane&&Math.abs(o.d-spot)<2&&!o.used)){tell(p,'位置被占用');return false}
+ if(objects.some(o=>(o.car||o.line===p.lane)&&Math.abs(o.d-spot)<2&&!o.used)){tell(p,'位置被占用');return false}
  const pay=p.bag&&!['dumpling','dorayaki'].includes(p.bag.type)
  if(pay)p.bag=null;else p.cost+=40
  act(p,'print',15);add('stool',spot,p.lane,{owner:p,ready:tick+20,until:tick+180,credit:!p.active})
@@ -213,7 +242,19 @@ function quickRace(id,seed=31,lineup=null){
  if(tick>=6000)return
  tick++
  if(flyer&&strips.includes(tick))add('bacon',flyer.d+runSpeed(flyer)*3,flyer.lane,{personal:flyer,rare:true})
- const hits=[];for(const p of players)p.prevX=p.x
+ const hits=[]
+ let lead=0
+ for(const p of players){p.prevX=p.x;p.prevD=p.d;lead=Math.max(lead,p.d)}
+ for(const o of crossings){
+ if(o.d>lead+45)break
+ if(o.used)continue
+ const c=o.car
+ if(!c.age){
+ const eta=Math.min(...players.map(p=>(o.d-p.d)*20/runSpeed(p)))
+ rideScooter(c,eta)
+ }else rideScooter(c,0)
+ if(c.age===c.frames)o.used=true
+ }
  const floor=Math.min(...players.map(p=>p.d))-2
  for(let o of objects)if(o.ready===tick&&o.credit)charge(o.owner,1)
  for(let p of players){
@@ -244,7 +285,11 @@ function quickRace(id,seed=31,lineup=null){
  const next=objects.filter(o=>!o.used&&o.d>p.d&&o.d-p.d<10&&(!o.personal||o.personal===p)).sort((a,b)=>a.d-b.d)[0]
  if(next){
  if(menuRace[next.type]||next.personal){if(next.aiChoice==null&&next.personal)next.aiChoice=rand()<.62;if(next.line!==p.lane&&(!next.personal||next.aiChoice))move(p,Math.sign(next.line-p.lane))}
- else if(next.line===p.lane&&next.d-p.d<runSpeed(p)*.48&&rand()<.58)move(p,0)
+ else {
+ const eta=(next.d-p.d)/runSpeed(p),c=next.car
+ const crossing=c?c.x+c.dir*3.9*eta*20/c.frames:next.line
+ if(eta<.48&&Math.abs(crossing-p.lane)<.46&&rand()<.58)move(p,0)
+ }
  }
  const gap=you.d-p.d
  if(tick%60===p.n*12&&!p.jump&&Math.abs(gap)<(p.id===4?9:2.8)&&!you.guard&&Math.abs(p.lane-you.lane)>0)move(p,Math.sign(you.lane-p.lane))
@@ -268,7 +313,7 @@ function quickRace(id,seed=31,lineup=null){
  if(!p.pushLock&&Math.abs(p.vx)<.55)p.x+=Math.sign(p.lane-p.x)*Math.min(.25,Math.abs(p.lane-p.x))
  if(p.fall){if(!--p.fall)p.guard=30;continue}
  for(let o of objects){
- if(o.used||o.personal&&o.personal!==p||o.owner===p||o.ready>tick||o.until<=tick||o.d<=before||o.d>p.d)continue
+ if(o.car||o.used||o.personal&&o.personal!==p||o.owner===p||o.ready>tick||o.until<=tick||o.d<=before||o.d>p.d)continue
  if((!o.all&&Math.abs(p.x-o.line)>.46)||p.jump>=3&&p.jump<=11){if(o.personal){p.miss++;o.used=true}continue}
  hits.push({time:(o.d-before)/(p.d-before),p,o})
  }
@@ -292,6 +337,15 @@ function quickRace(id,seed=31,lineup=null){
  a.x=Math.max(-1.18,Math.min(1.18,a.x-sign*overlap*share))
  b.x=Math.max(-1.18,Math.min(1.18,b.x+sign*overlap*(1-share)))
  }
+ for(const o of crossings){
+ if(o.d>lead+45)break
+ if(o.used||!o.car.age)continue
+ for(const p of players){
+ if(p.fall||p.jump>=3&&p.jump<=11)continue
+ const time=scooterImpact(o.car,p.prevX,p.x,p.prevD-o.d,p.d-o.d)
+ if(time!==null)hits.push({time,p,o})
+ }
+ }
  hits.sort((a,b)=>a.time-b.time||(a.p.n+seed+tick)%4-(b.p.n+seed+tick)%4)
  for(const {p,o} of hits){
  if(o.used||p.fall)continue
@@ -303,7 +357,7 @@ function quickRace(id,seed=31,lineup=null){
  const deer=players.find(a=>!a.id),gap=o.d-(deer?.d??Infinity)
  if(deer&&o.type==='dumpling'&&p.id&&gap>=-.5&&gap<=14&&Math.abs(deer.x-o.line)<=1.15)angry(o,gap<=3?60:35)
  }else if(!p.id&&p.active){o.used=true;tell(p,'撞碎障碍！')}
- else if(!p.guard&&!(p.id===12&&p.active)){if(o.owner)interact(o.owner,p,"绊倒了");p.falls++;p.fall=32;p.jump=0;tell(p,'摔了！')}
+ else if(!p.guard&&!(p.id===12&&p.active)){if(o.owner)interact(o.owner,p,"绊倒了");if(o.car){p.vx=o.car.dir*3.5;p.pushLock=6;act(p,'hit',9,o.car.dir)}p.falls++;p.fall=32;p.jump=0;tell(p,'摔了！')}
  }
  objects=objects.filter(o=>!o.used&&!(o.until<=tick)&&!(o.expiry<=tick)&&o.d>floor)
  }

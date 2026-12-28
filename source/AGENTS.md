@@ -13,8 +13,8 @@
 
 ## 验证与提交
 
-1. 在仓库根目录 npm ci、npm test。规则变化先补边界测试，覆盖耗费去重、满包、控制、同距、重开和终局。
-2. npm run build 后双击 dist/street.html 检查离线版。npm run pages 后通过 HTTP 在非根路径检查首页、角色、模型加载与控制台。
+1. 在 source 目录 npm ci、npm test。规则变化先补边界测试，覆盖耗费去重、满包、控制、同距、重开和终局。
+2. npm run build 后双击 dist/street.html 检查离线版。npm run mobile 和 npm run test:ui 后通过 HTTP 在非根路径检查首页、角色、模型加载与控制台。
 3. 检查 320×640 和 390×844。确认换道、跳跃、碰撞、吃菜、技能冷却、首尾名次、换角再跑。动作或渲染变更额外验证低速、高速、关闭动感和后台恢复。
 4. 检查 git diff --check、git status 和暂存清单，变更写入 HANDOFF.md，明确实测与待测。不要把素材或浏览器冒烟测试当成平台验收。Pages 从 gh-pages 分支根目录发布，发布需有明确授权。
 5. 独立版总量小于 100 MB，抖音精简版小于 20 MB。核算全部依赖和远端静态文件。Pages 是完整试玩，不能用其首屏下载量代替精简版体积。
