@@ -74,5 +74,5 @@ function hud(){
  if(bagKey!==bag||!$('#eat svg')){bagKey=bag;$('#eat').innerHTML=sv(!bag?rect(10,19,44,35,'none',8)+pathD('M20 19Q32 -3 44 19','none',hudInk,4):bag==='铜锣烧'?rect(5,23,54,20,'#762527')+rect(3,11,58,18,'#e78b29',9)+rect(3,39,58,14,'#e78b29',7):bowl)+(bag?'吃'+bag:'空包')}
  let cap=index===5?200:100,hunger=index===5?levels[5]:Math.min(100,70+score*15),m=Math.floor(distance),text=m+' m · 吃下 '+score+' 份'
  k=[hunger,cap,m,score,slow>0].join()
- if(k!==topKey){topKey=k;$('#score').innerHTML='<b>'+text+'</b> 饱食 <i style="--pct:'+hunger/cap*100+'%"></i>'+hunger+(slow>0?' 减速':'')}
+ if(demo&&k!==topKey){topKey=k;$('#score').innerHTML='<b>'+text+'</b> 饱食 <i style="--pct:'+hunger/cap*100+'%"></i>'+hunger+(slow>0?' 减速':'')}
 }

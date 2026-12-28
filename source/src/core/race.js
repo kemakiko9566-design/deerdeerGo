@@ -6,10 +6,15 @@ const recovery=[8,15,10,12,12,12,12,10,8,10,10,15,0,20]
 const menuRace={dumpling:['饺子',30],dorayaki:['铜锣烧',12],pork:['一碗香',40],frog:['紫苏牛蛙',25],eggplant:['蛋黄茄子',20],conch:['海螺肉',20],mushroom:['炸蘑菇',15]}
 const stepsXP=[0,2,7,12,16,24,32,40,48,55]
 function levelOf(p){return stepsXP.filter(x=>x<=p.xp).length}
+const waterCast=[3,4,8]
+const sandCode=[-1,0,1]
+function terrainFactor(p){
+ return (p.swimming?.82:1)*(p.aquatic?1.05:1)*(p.wet?.85:1)*(p.gold?1.1:1)
+}
 function runSpeed(p){
  const l=levelOf(p),base=l===1?5.25:l<=5?5.85+(l-2)*1.7/3:7.55+(l-5)*2.4/5
  const f=p.food
- return base*(f>=9000?1.05:f>=6000?1:f>=3000?.95:f>=1000?.85:f>=100?.7:.6)*(p.cost?.75:1)*(p.slow?.8:1)*(p.dash?1.32:1)*(p.active&&p.id===12?1.45:p.active&&[1,10].includes(p.id)?1.18:p.id===5&&p.food>6000?1.06:1)*(p.id===0&&p.active?(p.red?1.35:1.2):1)
+ return base*terrainFactor(p)*(p.immune?1.8:1)*(f>=9000?1.05:f>=6000?1:f>=3000?.95:f>=1000?.85:f>=100?.7:.6)*(p.cost?.75:1)*(p.slow?.8:1)*(p.dash&&!p.immune?1.32:1)*(p.active&&p.id===12&&!p.immune?1.45:p.active&&[1,10].includes(p.id)?1.18:p.id===5&&p.food>6000?1.06:1)*(p.id===0&&p.active?(p.red?1.35:1.2):1)
 }
 // Distances use metres along the road and lanes across it. One tick is 50 ms.
 function planScooter(rand){
@@ -35,11 +40,14 @@ function scooterImpact(car,x0,x1,z0,z1){
  }else if(Math.abs(dx)>.46)return null
  return enter<=exit?enter:null
 }
-function quickRace(id,seed=31,lineup=null){
+function quickRace(id,seed=31,lineup=null,course=0,swimming=false){
+ if(![0,1,2,3,4].includes(course)||swimming&&course<3)throw Error('无效赛道')
+ const origin=course
+ let transfer=false,switchedAt=-1
  const pool=racers.filter(i=>i!==id)
  const rivals=lineup||[0,1,2].map((_,i)=>pool.splice(((seed+id*13+i*19)*7)%pool.length,1)[0])
  if(rivals.length!==3||new Set([id,...rivals]).size!==4||![id,...rivals].every(a=>racers.includes(a)))throw Error('四个不同角色')
- const players=[id,...rivals].map((id,n)=>({id,n,hit:0,taken:0,falls:0,vx:0,vz:0,shove:0,flash:0,d:0,x:[0,-1,1,0][n],lane:[0,-1,1,0][n],last:0,food:id===5?12000:7000,reserve:[],dash:0,reverse:0,reflect:0,heat:0,shield:0,mask:0,boosts:0,xp:0,items:0,bag:null,charge:0,active:0,cd:0,lock:0,freeze:0,fall:0,guard:0,jump:0,cost:0,slow:0,miss:0,seen:new Set(),red:false}))
+ const players=[id,...rivals].map((id,n)=>({id,n,swimming,aquatic:swimming&&waterCast.includes(id),gold:0,green:0,wet:false,immune:0,awakened:false,written:0,drainPart:0,hit:0,taken:0,falls:0,vx:0,vz:0,shove:0,flash:0,d:0,x:[0,-1,1,0][n],lane:[0,-1,1,0][n],last:0,food:id===5?12000:7000,reserve:[],dash:0,reverse:0,reflect:0,heat:0,shield:0,mask:0,boosts:0,xp:0,items:0,bag:null,charge:0,active:0,cd:0,lock:0,freeze:0,fall:0,guard:0,jump:0,cost:0,slow:0,miss:0,seen:new Set(),red:false}))
  let tick=0,uid=0,objects=[],message='',rng=seed>>>0
  const rand=()=>((rng=(Math.imul(rng,1664525)+1013904223)>>>0)/4294967296)
  function add(type,d,line,extra={}){const o={type,d,line,uid:++uid,...extra};objects.push(o);return o}
@@ -62,12 +70,59 @@ function quickRace(id,seed=31,lineup=null){
  const crossings=[]
  let nextCar=0
  for(let i=0;i<187;i++){
-  const d=23+i*24+(i>=nextCar?Math.floor(rand()*9)-4:0)
+  const d=23+i*24+(course===0&&i>=nextCar?Math.floor(rand()*9)-4:0)
   if(objects.some(o=>(o.shop||o.bonus||o.feast)&&Math.abs(o.d-d)<4))continue
-  if(i>=nextCar){
+  if(i>=nextCar&&course===0){
    crossings.push(add('scooter',d,null,{car:planScooter(rand)}))
    nextCar=i+2+Math.floor(rand()*3)
   }else add('barrier',d,Math.floor(rand()*3)-1)
+ }
+ function routeEvents(start){
+ if(!course)return
+ // Keep the first encounter in easy reach. Further encounters use segment midpoints.
+ for(const d of [68,...Array.from({length:9},(_,i)=>250+i*500)]){
+ if(d<=start)continue
+ const line=(Math.imul(seed+d,17)>>>0)%3-1
+ for(const o of objects)if(o.type==='barrier'&&Math.abs(o.d-d)<6)o.used=true
+ if(course===1)add('rice',d,0,{event:'drone'})
+ if(course===2)add('banquet',d,0,{event:'feast',all:true})
+ if(course===3)add('wet',d,line,{event:'wet',end:d+20})
+ if(course===4)add('lantern',d,0,{event:'light',all:true})
+ }
+ }
+ routeEvents(0)
+ function changeBeach(){
+ transfer=false
+ if(course===3)return
+ course=3;switchedAt=tick
+ const lead=Math.max(...players.map(p=>p.d))
+ for(const o of objects){
+ if(o.car||o.event||o.owner||o.type==='barrier'&&players.some(p=>Math.abs(p.d-o.d)<runSpeed(p)*2))o.used=true
+ }
+ for(const p of players){
+ const next=objects.find(o=>o.personal===p&&!o.used&&!o.rare&&o.d>p.d)
+ if(next)next.used=true
+ p.resupply=tick
+ add('snack',p.d+runSpeed(p)*1.75,p.lane,{personal:p,all:true,expiry:tick+159})
+ }
+ routeEvents(lead+runSpeed(flyer)*2)
+ }
+ function handleGate(p,o){
+ const gate=o.event
+ if(gate==='feast'){
+ let family=p.id===2
+ if(p.id===11&&p.mask&&p.disguise===2){
+ family=((Math.imul(seed^o.uid,1103515245)+p.n)>>>8)%2===0
+ if(!family)p.mask=0
+ }
+ p.food=Math.min(p.id===5?20000:10000,p.food+(family?2200:1200))
+ tell(p,family?'黎家宴 · 亲戚多送 10 饱食':'村宴 · 饱食 +12')
+ }else if(gate==='light'){
+ const lane=Math.round(p.x)
+ if(lane<0){p.gold=100;tell(p,'金灯 · 加速 5 秒')}
+ else if(lane>0){p.cd=Math.max(0,p.cd-40);tell(p,'蓝灯 · 冷却减 2 秒')}
+ else {p.green=100;tell(p,'绿灯 · 节食 5 秒')}
+ }
  }
  const tell=(p,s)=>{if(!p.n)message=s}
  const rank=()=>players.slice().sort((a,b)=>b.d-a.d||a.last-b.last)
@@ -108,7 +163,7 @@ function quickRace(id,seed=31,lineup=null){
  p.vx-=side*power*recoil;p.vz-=forward*power*recoil
  if(!a.reflect&&!a.shield){a.vx+=side*power;a.vz+=forward*power}
 
- if(a.reflect||a.shield){
+ if((a.reflect||a.shield)&&!p.immune){
  a.reflect=a.shield=0;p.slow=22;p.guard=30;p.shove=60;if(!p.id)p.cd=60
  interact(a,p,'反弹了');return
  }
@@ -146,13 +201,22 @@ function quickRace(id,seed=31,lineup=null){
  function angry(o,v){if(o.angry)return;o.angry=true;const deer=players.find(a=>!a.id);rage(deer,v,'护饺')}
  function move(p,dir){
  if(!live(p)||p.pushLock)return
+ if(p.id===12&&p.active&&!p.immune){
+ if(dir===sandCode[p.written]){
+ if(++p.written===3){
+ p.active=160;p.immune=160;p.guard=160;p.started=tick;p.dash=p.slow=p.reverse=p.pushLock=0
+ tell(p,'糖福林 · 无敌冲刺 8 秒')
+ }
+ }else tell(p,'方向不对 · 跟着箭头滑')
+ return
+ }
  if(p.reverse)dir=-dir
  if(!dir){if(!p.jump){p.jump=14;act(p,'jump',16)}return}
  const dest=Math.max(-1,Math.min(1,p.lane+dir))
  if(dest!==p.lane)p.steer=6
  p.lane=dest
  }
- function target(p){return players.filter(a=>p!==a&&Math.abs(a.x-p.x)<=1.05).sort((a,b)=>Math.abs(a.d-p.d)-Math.abs(b.d-p.d))}
+ function target(p){return players.filter(a=>p!==a&&!a.immune&&Math.abs(a.x-p.x)<=1.05).sort((a,b)=>Math.abs(a.d-p.d)-Math.abs(b.d-p.d))}
  function use(p){
  if(!live(p)||p.cd||p.pushLock)return false
  const near=target(p)
@@ -241,7 +305,11 @@ function quickRace(id,seed=31,lineup=null){
  function step(){
  if(tick>=6000)return
  tick++
- if(flyer&&strips.includes(tick))add('bacon',flyer.d+runSpeed(flyer)*3,flyer.lane,{personal:flyer,rare:true})
+ if(transfer)changeBeach()
+ if(flyer&&!flyer.awakened&&strips.includes(tick)){
+ add('bacon',flyer.d+runSpeed(flyer)*3,flyer.lane,{personal:flyer,rare:true})
+ tell(flyer,'稀有腊肉 · '+['左','中','右'][flyer.lane+1]+'道')
+ }
  const hits=[]
  let lead=0
  for(const p of players){p.prevX=p.x;p.prevD=p.d;lead=Math.max(lead,p.d)}
@@ -256,35 +324,47 @@ function quickRace(id,seed=31,lineup=null){
  if(c.age===c.frames)o.used=true
  }
  const floor=Math.min(...players.map(p=>p.d))-2
- for(let o of objects)if(o.ready===tick&&o.credit)charge(o.owner,1)
+ for(const o of objects){
+ if(o.used)continue
+ if(o.ready===tick&&o.credit)charge(o.owner,1)
+ if(o.event==='drone'&&!o.expiry&&o.d-lead<=22)o.expiry=tick+160
+ }
  for(let p of players){
- if((tick-1)%50===0){
+ for(const k of ['gold','green','immune'])if(p[k])p[k]--
+ p.wet=course===3&&objects.some(o=>!o.used&&o.event==='wet'&&p.d>=o.d&&p.d<o.end&&Math.abs(p.x-o.line)<.48)
+ if((tick-1)%50===0&&!(p.resupply&&tick-p.resupply<48)){
  const line=tick===1?p.lane:Math.floor(rand()*3)-1
  add('snack',p.d+runSpeed(p)*1.95,line,{personal:p,all:p.miss>=3,expiry:tick+159})
  }
  if(p.taste&&tick>=p.taste.due){
  const {a,o}=p.taste;p.taste=null
- if(!p.freeze&&a.bag===o&&!o.tasted&&Math.abs(a.d-p.d)<=3&&Math.abs(a.x-p.x)<=1.05){
+ if(!p.freeze&&!a.immune&&a.bag===o&&!o.tasted&&Math.abs(a.d-p.d)<=3&&Math.abs(a.x-p.x)<=1.05){
  interact(p,a,"试吃了");o.tasted=true;p.food=Math.min(10000,p.food+Math.round(o.left*20));o.left*=.8
  if(!a.id&&o.type==='dumpling')angry(o,45)
  tell(p,'试味成功')
  }else tell(p,'试味落空')
  }
- p.food=Math.max(0,p.food-(p.id===5?8+(p.bot?(p.active?10:5):0):2))
+ const drain=p.id===5?8+(p.bot?(p.active?10:5):0):2
+ p.drainPart+=drain*(p.aquatic?85:100)*(p.green?1:2)
+ p.food=Math.max(0,p.food-Math.floor(p.drainPart/200));p.drainPart%=200
  if(p.id===13&&tick%200===0)charge(p,5)
  if(p.id===10){if(p.active){p.heat+=50;if(p.heat>=10000){p.active=1;p.slow=30}}else p.heat=0}
  if(p.id===5&&!p.food)p.bot=0
- if(p.id===8&&p.active&&(p.charge&1))for(const q of players)if(q!==p&&p.d>q.d&&p.d-q.d<4&&q.lane===p.lane)q.slow=Math.max(q.slow,8)
+ if(p.id===8&&p.active&&(p.charge&1))for(const q of players)if(q!==p&&!q.immune&&p.d>q.d&&p.d-q.d<4&&q.lane===p.lane)q.slow=Math.max(q.slow,8)
  for(const key of ['dash','shield','reverse','reflect','mask','bot'])if(p[key])p[key]--
  for(const k of ['guard','cost','slow','flash','shove'])if(p[k])p[k]--
  if(p.pushLock)p.pushLock--;if(p.freeze){p.freeze--;continue}
  for(const k of ['cd','lock'])if(p[k])p[k]--
  if(p.active&&p.started!==tick&&!--p.active){p.lock=p.red?0:recovery[p.id]*20;if(p.id===8)p.charge=0;p.red=false}
- if(p.n&&tick>40&&tick%6===0&&live(p)){
+ if(p.n&&p.id===12&&p.active&&!p.immune&&240-p.active>=28*(p.written+1))move(p,sandCode[p.written])
+ if(p.n&&tick>40&&tick%6===0&&live(p)&&!(p.id===12&&p.active&&!p.immune)){
  if(p.bag&&tick>=p.bagAt){if(p.id===9&&!p.cd&&p.food>4500)use(p);else eat(p)}
- const next=objects.filter(o=>!o.used&&o.d>p.d&&o.d-p.d<10&&(!o.personal||o.personal===p)).sort((a,b)=>a.d-b.d)[0]
+ const next=objects.find(o=>o.rare&&o.personal===p&&!o.used&&o.d>p.d)||objects.filter(o=>!o.used&&o.d>p.d&&o.d-p.d<10&&(!o.personal||o.personal===p)).sort((a,b)=>a.d-b.d)[0]
  if(next){
- if(menuRace[next.type]||next.personal){if(next.aiChoice==null&&next.personal)next.aiChoice=rand()<.62;if(next.line!==p.lane&&(!next.personal||next.aiChoice))move(p,Math.sign(next.line-p.lane))}
+ if(next.rare||next.event==='drone'){if(next.line!==p.lane)move(p,Math.sign(next.line-p.lane))}
+ else if(next.event==='wet'){if(next.line===p.lane)move(p,p.lane===1?-1:1)}
+ else if(next.event==='light'||next.event==='feast'){}
+ else if(menuRace[next.type]||next.personal){if(next.aiChoice==null&&next.personal)next.aiChoice=rand()<.62;if(next.line!==p.lane&&(!next.personal||next.aiChoice))move(p,Math.sign(next.line-p.lane))}
  else {
  const eta=(next.d-p.d)/runSpeed(p),c=next.car
  const crossing=c?c.x+c.dir*3.9*eta*20/c.frames:next.line
@@ -313,7 +393,7 @@ function quickRace(id,seed=31,lineup=null){
  if(!p.pushLock&&Math.abs(p.vx)<.55)p.x+=Math.sign(p.lane-p.x)*Math.min(.25,Math.abs(p.lane-p.x))
  if(p.fall){if(!--p.fall)p.guard=30;continue}
  for(let o of objects){
- if(o.car||o.used||o.personal&&o.personal!==p||o.owner===p||o.ready>tick||o.until<=tick||o.d<=before||o.d>p.d)continue
+ if(o.event==='wet'||o.car||o.used||o.expiry<=tick||o.personal&&o.personal!==p||o.owner===p||o.ready>tick||o.until<=tick||o.d<=before||o.d>p.d)continue
  if((!o.all&&Math.abs(p.x-o.line)>.46)||p.jump>=3&&p.jump<=11){if(o.personal){p.miss++;o.used=true}continue}
  hits.push({time:(o.d-before)/(p.d-before),p,o})
  }
@@ -349,7 +429,18 @@ function quickRace(id,seed=31,lineup=null){
  hits.sort((a,b)=>a.time-b.time||(a.p.n+seed+tick)%4-(b.p.n+seed+tick)%4)
  for(const {p,o} of hits){
  if(o.used||p.fall)continue
- if(o.rare){o.used=true;if(++p.charge===2){boost(p,12);p.guard=240}continue}
+ if(o.rare){
+ o.used=true
+ if(p.id===12&&!p.awakened&&++p.charge===2){
+ p.awakened=true;boost(p,12);transfer=true;tell(p,'腊肉集齐 · 西贡飞行')
+ }else tell(p,'腊肉 1/2 · 再找一根')
+ continue
+ }
+ if(o.event==='feast'||o.event==='light'){
+ const bit=1<<p.n
+ if(!(o.claimed&bit)){o.claimed=(o.claimed||0)|bit;handleGate(p,o)}
+ continue
+ }
  if(o.personal){feed(p,2+(p.food<3000?8:0),1);p.miss=0;o.used=true}
  else if(menuRace[o.type]){
  if(p.bag&&!(p.id===5&&p.reserve.length<2)){tell(p,'背包满 · 点左下角进食');continue}
@@ -357,9 +448,9 @@ function quickRace(id,seed=31,lineup=null){
  const deer=players.find(a=>!a.id),gap=o.d-(deer?.d??Infinity)
  if(deer&&o.type==='dumpling'&&p.id&&gap>=-.5&&gap<=14&&Math.abs(deer.x-o.line)<=1.15)angry(o,gap<=3?60:35)
  }else if(!p.id&&p.active){o.used=true;tell(p,'撞碎障碍！')}
- else if(!p.guard&&!(p.id===12&&p.active)){if(o.owner)interact(o.owner,p,"绊倒了");if(o.car){p.vx=o.car.dir*3.5;p.pushLock=6;act(p,'hit',9,o.car.dir)}p.falls++;p.fall=32;p.jump=0;tell(p,'摔了！')}
+ else if(!p.guard&&!(p.id===12&&p.active)){if(o.owner)interact(o.owner,p,"绊倒了");if(o.car){p.vx=o.car.dir*3.5;p.pushLock=6;act(p,'hit',9,o.car.dir)}p.falls++;p.fall=32;p.jump=0;tell(p,swimming?'撞到浮障！':'摔了！')}
  }
- objects=objects.filter(o=>!o.used&&!(o.until<=tick)&&!(o.expiry<=tick)&&o.d>floor)
+ objects=objects.filter(o=>!o.used&&!(o.until<=tick)&&!(o.expiry<=tick)&&(o.end??o.d)>floor)
  }
- return {players,step,use,eat,move,rank,place,get tick(){return tick},get objects(){return objects},notice(){const s=message;message='';return s}}
+ return {players,origin,swimming,get course(){return course},get switchedAt(){return switchedAt},step,use,eat,move,rank,place,get tick(){return tick},get objects(){return objects},notice(){const s=message;message='';return s}}
 }

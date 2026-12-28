@@ -4,7 +4,15 @@
 
 [在 Issue #1 留言认领](https://github.com/kemakiko9566-design/deerdeerGo/issues/1) · 第一轮实现和本地验收已完成，真机和弱网仍待验证。
 
-## 这一轮要解决什么
+## 五站与水上赛的试玩分工
+
+[实施计划](source/docs/routes-plan.md) · [视觉概念](source/references/routes-concept.png) · [对手面板](source/references/rivals-screen.webp) · [赛道选择](source/references/tracks-screen.webp)
+
+- 在小屏手机上用长昵称选人，连续切换赛制与对手，取消应保留原选择。看清等级、饱食和冷却后，反馈哪些字还挤。
+- 录一局维港夜泳，用飞行员收两根腊肉。检查转到西贡时是否仍在游泳，里程和倒计时应连续。记录设备、浏览器和异常发生的秒数。
+- 比较相同赛道和种子下水中三位优势角色与其他选手的终点距离、受撞次数和空腹时长。当前加成是首轮试值。
+
+## 上一轮的大厅与市集改动
 
 旧版打开页面时，比赛已经在计时。暂停菜单混放继续、重开和开发功能，选错对手就会丢进度。外卖车和路障一样静止，占一条道直到被越过。
 

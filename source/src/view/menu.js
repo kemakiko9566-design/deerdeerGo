@@ -52,7 +52,7 @@ async function selectCast(next){
  index=(next+roles.length)%roles.length
  $('#role').value=index
  $('#castName').textContent=roles[index][2];$('#castNo').textContent=String(index+1).padStart(2,'0')+' / '+roles.length
- $('#bio').innerHTML=emblem(index)+actionLabels[index]+'　·　'+biographies[index]
+ $('#bio').innerHTML=emblem(index)+'<strong>'+actionLabels[index]+'</strong><span>'+biographies[index]+'</span>'
  if(preferred===String(index))preferred=''
  updateOpponents()
  $('#faces').replaceChildren()
@@ -62,7 +62,7 @@ async function selectCast(next){
  button.innerHTML='<span style="background-position:'+k*100/13+'% 0"></span>'
  button.onclick=()=>selectCast(k);$('#faces').append(button)
  }
- turn=.38;disposePreview();$('#go').disabled=true;$('#turnHint').textContent='选手准备中…'
+ if(!demo)updateTrack();turn=.38;disposePreview();$('#go').disabled=true;$('#turnHint').textContent='选手准备中…'
  try{
  const res=await loader.loadAsync(assets[roles[index][1]])
  if(seq!==previewId||phase!=='home'){releaseModel(res.scene);return}
@@ -70,16 +70,17 @@ async function selectCast(next){
  preview.traverse(o=>{if(o.isMesh){o.frustumCulled=false;comic(o.material)}})
  for(const j of [-1,1]){
  const arm=preview.getObjectByName('Arm'+j),hand=preview.getObjectByName('Forearm'+j)
- if(arm)arm.rotation.z+=j*.08
- if(hand)hand.rotation.x-=.22
+ if(arm){arm.rotation.z+=j*(j===1?.44:.19);arm.rotation.x+=j*.14}
+ if(hand){hand.rotation.x-=j===1?.72:.37;hand.rotation.z-=j*(j===1?1.19:.22)}
  }
+ const head=preview.getObjectByName('Head');if(head)head.rotation.y=-.21
  preview.updateMatrixWorld(true)
  const box=new T.Box3().setFromObject(preview,true),v=box.getSize(new T.Vector3())
- const factor=Math.min(1.93/v.y,1.5/v.x)
+ const factor=Math.min(1.87/v.y,1.5/v.x)
  preview.scale.multiplyScalar(factor)
  preview.position.sub(new T.Vector3((box.min.x+box.max.x)/2,box.min.y,(box.min.z+box.max.z)/2).multiplyScalar(factor))
- previewRoot.add(preview);$('#go').textContent='▶ 开始比赛'
- $('#turnHint').textContent='拖动旋转';$('#go').disabled=false
+ previewRoot.add(preview);$('#go').textContent='开始比赛'
+ updateTrack();$('#go').disabled=false
  root.dataset.preview=roles[index][1]
  }catch(err){
  if(seq===previewId){$('#turnHint').textContent='加载失败 · 点头像重试';console.warn(err)}
@@ -87,9 +88,8 @@ async function selectCast(next){
 }
 function updateOpponents(){
  for(const el of [$('#opponent'),$('#rival')]){
- el.replaceChildren(new Option('随机对手',''))
- racers.forEach(i=>{if(i!==index)el.add(new Option(roles[i][2],i))})
  el.value=preferred
+ el.innerHTML=(preferred===''?'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h3c6 0 8 12 14 12h3m-4-4 4 4-4 4M2 18h3c6 0 8-12 14-12h3m-4-4 4 4-4 4" fill="none" stroke="currentColor" stroke-width="2.6"/></svg>':'<i class="rivalFace" style="background-position:'+Number(preferred)*100/13+'% 0"></i>')+'<span>'+(preferred===''?'随机对手':roles[+preferred][2])+'</span>'
  }
  $('#nextRound').hidden=phase==='home'||activeRival===preferred
 }
@@ -124,7 +124,7 @@ async function launch(){
 function drawMenu(dt){
  if(document.hidden)return
  if(phase==='home'){
- if(dialog.open)return
+ if(dialog.open||mapDialog.open||$('#challengers').open)return
  menuTime+=dt
  previewRoot.rotation.y=turn+(drag||reduced.matches?0:Math.sin(menuTime*1.12)*.045)
  previewRoot.scale.y=reduced.matches?1:1+.0035*Math.sin(menuTime*3)
@@ -156,7 +156,7 @@ function wireMenu(){
  $('#opt').setAttribute('aria-label','暂停比赛')
  $('#prevCast').onclick=()=>selectCast(index-1)
  $('#nextCast').onclick=()=>selectCast(index+1)
- $('#opponent').onchange=$('#rival').onchange=e=>{preferred=e.target.value;updateOpponents()}
+ $('#opponent').onclick=$('#rival').onclick=chooseRival
  $('#go').onclick=launch
  function switches(){
  $('#sound').setAttribute('aria-checked',String(sound))
@@ -172,7 +172,8 @@ function wireMenu(){
  if(dialog.open||!['home','race'].includes(phase))return
  paused=true;dialog.classList.toggle('homeSettings',phase==='home')
  dialog.classList.remove('confirming');$('#confirmExit').hidden=true
- $('#resume').textContent=phase==='home'?'返回大厅':'▶ 继续比赛'
+ updateTrack()
+ $('#resume').textContent=phase==='home'?'返回大厅':'继续比赛'
  switches();updateOpponents();dialog.showModal();dialog.scrollTop=0
  }
  $('#resume').onclick=$('#cancelBreak').onclick=()=>dialog.close()

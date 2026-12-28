@@ -137,3 +137,97 @@ test('打印不占用即将横穿的路口，车经过后恢复',()=>{
  assert(!r.use(p));assert.equal(p.cd,0);assert.equal(p.cost,0)
  o.used=true;assert(r.use(p))
 })
+
+test('跑酷五站、两条泳道固定种子完整完赛，只有市场有外卖车',()=>{
+ assert.throws(()=>engine(0,33,null,1,true))
+ for(const [course,swim] of [[0,false],[1,false],[2,false],[3,false],[4,false],[3,true],[4,true]]){
+ const r=engine(4,33,[3,8,0],course,swim)
+ assert.equal(r.objects.some(o=>o.car),course===0)
+ for(let t=0;t<6000;t++){if(t%15===0){r.use(r.players[0]);r.eat(r.players[0])}r.step()}
+ assert.equal(r.course,course)
+ assert.equal(r.swimming,swim)
+ for(const a of r.players)assert(Number.isFinite(a.d)&&a.d>300&&a.food>=0)
+ const order=r.rank().map(p=>p.d);r.step();assert.equal(r.tick,6000);assert.deepEqual(order,r.rank().map(p=>p.d))
+ }
+})
+test('水生选手仅在水中获得速度和节食，AI 同样生效',()=>{
+ for(const id of [3,4,8]){
+ const r=engine(id,9,[0,1,2],3,true),[p,a]=r.players
+ assert(Math.abs(runSpeed(p)/runSpeed(a)-1.05)<1e-6)
+ advance(r,20);assert.equal(p.food,6966);assert.equal(a.food,6960)
+ const land=engine(id,9,[0,1,2],3)
+ assert.equal(runSpeed(land.players[0]),runSpeed(land.players[1]))
+ const ai=engine(0,9,[id,1,2],4,true)
+ advance(ai,20);assert.equal(ai.players[1].food,6966)
+ }
+})
+test('深圳无人机仅投一份，麻田亲戚和宴席独立结算，湿沙随换道解除',()=>{
+ for(const course of [1,2,3]){
+ const r=engine(2,9,[4,8,0],course),o=r.objects.find(o=>o.event),[p,q]=r.players
+ o.d=.1
+ if(course===1){
+ p.x=q.x=p.lane=q.lane=0;r.step()
+ assert.equal(r.players.filter(a=>a.bag===o).length,1);assert(o.used)
+ }else if(course===2){
+ r.step();assert.equal(p.food-q.food,1000);assert.equal(p.xp,0)
+ p.d=0;r.step();assert.equal(p.food,9196)
+ }else{
+ p.x=p.lane=o.line;advance(r,2);assert(p.wet)
+ p.lane=p.x=o.line===0?1:0;r.step();assert(!p.wet)
+ }
+ }
+})
+test('维港三种灯只对各人结算一次，蓝灯不影响变身',()=>{
+ const r=engine(0,19,[3,4,8],4),[p,a,b]=r.players
+ r.objects.find(o=>o.event).d=.1
+ b.cd=90;r.step()
+ assert.equal(p.green,100);assert.equal(a.gold,100);assert.equal(b.cd,49)
+ assert.equal(b.active,0)
+ b.d=0;r.step();assert.equal(b.cd,48)
+ advance(r,99);assert.equal(p.green,0);assert.equal(a.gold,0)
+})
+function makeBacon(athlete){
+ return {type:'bacon',personal:athlete,rare:true,line:athlete.lane,d:athlete.d+.03}
+}
+test('两根腊肉只有飞行员能拿，转场保留里程背包，正确滑动触发糖福林',()=>{
+ for(const [origin,swim] of [[0,false],[3,false],[4,true]]){
+ const r=engine(12,29,[11,3,4],origin,swim),[p,baby]=r.players
+ const held={type:'rice',left:30}
+ baby.disguise=12;baby.mask=66;baby.x=baby.lane=0
+ p.xp=17;p.bag=held
+ r.objects.push(makeBacon(p));r.step();assert.equal(p.charge,1);assert(!baby.charge)
+ r.objects.push(makeBacon(p));r.step();assert(p.awakened);assert.equal(p.charge,0);assert.equal(p.active,240)
+ assert.equal(r.course,origin)
+ const d=p.d;r.step();assert.equal(r.course,3);assert.equal(r.swimming,swim)
+ assert.equal(r.switchedAt,origin===3?-1:3)
+ assert(p.d>d&&p.d-d<1);assert.equal(p.bag,held);assert.equal(p.xp,17);assert.equal(p.food,6994)
+ assert(!r.objects.some(o=>o.car||o.type==='lantern'))
+ r.move(p,1);assert.equal(p.written,0)
+ r.move(p,-1);r.move(p,0);r.move(p,1)
+ assert.equal(p.immune,160)
+ assert(Math.abs(runSpeed(p)/runSpeed({...p,immune:0,active:0})-1.8)<1e-6)
+ advance(r,160);assert.equal(p.active,0);assert.equal(p.immune,0)
+ }
+})
+test('AI 飞行员也能触发转场，未完成书写会落地',()=>{
+ const r=engine(0,4,[12,2,4],2),p=r.players[1]
+ r.objects.push(makeBacon(p));r.step();r.objects.push(makeBacon(p));advance(r,88)
+ assert.equal(r.course,3);assert(p.immune>0)
+ const q=engine(12,17,[0,1,4],1),f=q.players[0]
+ q.players[3].cd=400
+ q.objects.push(makeBacon(f));q.step();q.objects.push(makeBacon(f));q.step()
+ f.freeze=16;advance(q,16);assert.equal(f.active,240)
+ advance(q,240)
+ assert.equal(f.active,0);assert.equal(f.written,0);assert(!f.immune)
+})
+test('真实比赛中两个生成窗口独立且无第三份，缺席则不刷',()=>{
+ for(const id of [12,0]){
+ const r=engine(id,34,[1,2,3],4),seen=new Set(),at=[]
+ for(let t=0;t<6000;t++){
+ r.step()
+ for(const o of r.objects)if(o.rare&&!seen.has(o.uid)){seen.add(o.uid);at.push(t+1);o.used=true}
+ }
+ if(id===12)assert(at.length===2&&at[0]>=1200&&at[0]<2400&&at[1]>=3300&&at[1]<4800)
+ else assert.equal(at.length,0)
+ }
+})

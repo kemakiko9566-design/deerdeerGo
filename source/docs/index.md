@@ -2,6 +2,7 @@
 
 文档中的历史路径和命令用于追溯。当前运行方式请以根目录 README 和 HANDOFF 为准。
 
+- [五站、游泳、飞行员转场与比赛界面](routes-plan.md)
 - [assets/cards/card0.svg](../assets/cards/card0.svg)
 - [assets/cards/card1.svg](../assets/cards/card1.svg)
 - [assets/cards/card2.svg](../assets/cards/card2.svg)

@@ -1,0 +1,200 @@
+<dialog id="tracksMenu" aria-labelledby="trackTitle">
+ <div class="titleArt"><h2 id="trackTitle">选择赛道</h2><i class="flag"></i></div>
+ <button class="closeTrack" aria-label="取消选择"><svg viewBox="0 0 24 24"><path d="M5 5L19 19M5 19L19 5" fill="none" stroke="currentColor" stroke-width="5"/></svg></button>
+ <div id="discipline">
+  <button id="landTab"><svg viewBox="0 0 28 26"><circle cx="20" cy="4" r="3"/><path d="M5 10l5-5 6 3 4 5 6-2M16 8l-5 8 7 2-2 7M11 15l-4 5-6 2"/></svg>跑酷</button>
+  <button id="seaTab"><svg viewBox="0 0 28 26"><circle cx="23" cy="9" r="3"/><path d="M5 9l7-5 7 10M0 17q4-4 8 0t8 0t8 0M0 23q4-4 8 0t8 0t8 0"/></svg>游泳</button>
+ </div>
+ <div id="tickets"></div>
+ <div id="waterGuide" hidden><b>水上竞速 · 5 分钟</b><p>左右滑换泳道，上滑跃出水面躲浮障。</p><p>打印龟、摄影蛙、企鹅享受水中加成。<br>游速 +5%　饱食消耗 −15%</p></div>
+ <button id="confirmTrack" class="gold">选定赛道</button>
+</dialog>
+<template id="liveArt">
+ <button id="rankSheet" aria-label="查看本局排名">
+  <span id="place"><b>1</b><span>/4</span></span>
+  <span class="portrait"><i id="faceBadge"></i></span>
+  <span class="growth"><strong id="myLevel">Lv.1</strong><i><u id="xpFill"></u></i></span>
+ </button>
+ <div id="boardPeek" hidden></div>
+</template>
+<style>
+:root{--atlas:url("@skylines.webp");--map0:url("@map0.webp");--map1:url("@map1.webp");--map2:url("@map2.webp");--map3:url("@map3.webp");--map4:url("@map4.webp");--cn:"PingFang SC","Microsoft YaHei","Noto Sans CJK SC","Hiragino Sans GB",system-ui,sans-serif}
+body,button,select,input,dialog,main button,main select,#pause button,#pause input,#pause select,#skill em,#castName,.ticket .win,#countdown:not([hidden]){font-family:var(--cn);-webkit-text-size-adjust:100%;text-size-adjust:100%}
+button,select{cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button:focus-visible,select:focus-visible{outline:3px solid #007785;outline-offset:3px}
+#bio{font-weight:650;gap:6px}
+#bio strong{border-right:1px solid #ab764a;padding-right:6px}
+#bio svg{background:#efbf4d;border-radius:50%;padding:1px;flex:none}
+#castName{transform:none}
+#home .modeLine #pickTrack{flex:1 0 52%;font-size:clamp(12px,3.55vw,16px);padding:0 3px;height:94%;min-height:0;max-height:46px;background:linear-gradient(#fff9e8,#ffdf92);box-shadow:0 2px var(--ink);border:2px solid;white-space:nowrap}
+#pickTrack:before{content:'';display:inline-block;width:12px;height:10px;margin-right:4px;background:repeating-conic-gradient(#311609 0 25%,white 0 50%) center/7px 7px;border:1px solid;transform:skew(-9deg)}
+#pickTrack:after{content:'';display:inline-block;width:6px;height:6px;transform:translateY(-3px) rotate(45deg);border:solid currentColor;border-width:0 2px 2px 0;margin-left:6px}
+main.homeMode[data-map]:not([data-map="0"]){background-image:none;background-color:#ffddac}
+main.homeMode[data-map]:not([data-map="0"]):before{content:"";position:absolute;inset:0 0 calc(var(--card) - 22px);background:linear-gradient(to bottom,#ffc66805,#3211053a),var(--atlas);background-size:100% 100%,204% 204%;background-position:center,var(--atlasPos);pointer-events:none}
+main.homeMode>canvas{position:relative}
+#home #turnHint{box-shadow:0 1px 2px #3a160954}
+#tracksMenu{--red:#ba331c;--edge:#261408;color:var(--edge);width:min(97vw,455px);max-width:none;height:min(97dvh,900px);max-height:97dvh;box-sizing:border-box;padding:5px 12px 16px;overflow-y:auto;background:none;overscroll-behavior:contain}
+#tracksMenu[open]{display:flex;flex-direction:column;align-items:stretch;gap:clamp(7px,1.25dvh,14px)}
+#tracksMenu::backdrop{background:linear-gradient(#311308ba,#281311ed),var(--map0) center 28%/cover}
+#tracksMenu button{margin:0;color:var(--edge);border:2px solid;background:#fff3d3;min-height:44px;font-weight:900;font-family:var(--cn)}
+.titleArt{position:relative;align-self:center;min-height:62px;height:12%;width:82%;display:grid;place-items:center;isolation:isolate;transform:rotate(-4deg);margin-top:3%}
+.titleArt:before,.titleArt:after{position:absolute;inset:0;z-index:-1;content:"";background:radial-gradient(#e5a03185 1px,transparent 1.6px) 0 0/5px 5px,#ffedb6;clip-path:polygon(0 30%,14% 26%,11% 6%,34% 16%,37% 0,69% 13%,83% 3%,80% 18%,99% 13%,93% 59%,100% 75%,81% 80%,85% 100%,62% 86%,19% 97%,25% 83%,0 91%,7% 60%)}
+.titleArt:before{transform:translateY(5px) scale(1.05);background:#e94820;z-index:-2}
+.titleArt h2{font-size:clamp(31px,5.6dvh,53px);line-height:1.3;margin:0;font-weight:1000;letter-spacing:.04em;transform:skew(-8deg);text-shadow:2px 2px #fff5dc,-1px -1px #fff5dc}
+.titleArt .flag{position:absolute;right:11%;top:-6%;width:15%;height:29%;transform:skew(-17deg) rotate(8deg);border:2px solid;z-index:-1}
+#tracksMenu .closeTrack{width:44px;height:44px;background:#b5321a;position:absolute;top:1.8%;right:2.2%;display:grid;place-items:center;padding:8px;border:solid 3px #2e180d;box-shadow:0 0 0 2px #ffefc3,inset 0 0 0 2px #ffc44d;color:#fff0bd;border-radius:50%}
+#discipline{display:flex;flex:none;background:#2a170b;border-radius:16px;border:2px solid;box-shadow:0 3px #261408}
+#discipline button{display:flex;align-items:center;justify-content:center;gap:10px;flex:1;font-size:clamp(18px,2.7dvh,24px);height:clamp(44px,6dvh,59px)}
+#discipline button[aria-pressed=true]{background:linear-gradient(135deg,#ffe777,#ffc412);box-shadow:inset 0 0 0 3px #fff2a8}
+#discipline svg{width:26px;fill:currentColor}
+#discipline path{stroke:currentColor;stroke-width:3.5px;fill:none}
+#tickets{flex:1;display:grid;grid-auto-rows:minmax(67px,1fr);gap:clamp(5px,.98dvh,10px);padding:4px 1px}
+#tickets .track{padding:5px;display:flex;position:relative;isolation:isolate;gap:4%;border:3px solid;border-radius:14px;align-items:center;text-align:left;background:radial-gradient(#db983627 .8px,transparent 1px) 0/5px 5px,linear-gradient(105deg,#ffda82,#fff7e2 72%,#ffe7ae);box-shadow:0 3px #211109,inset 0 0 0 2px #fff7db}
+#tickets .track[aria-pressed=true]{background:linear-gradient(105deg,#ffb710,#ffe779 70%,#ffd135);box-shadow:inset 0 0 0 2px #fff5b2,0 0 0 2px #ffb911,0 4px #211109}
+.track:before{content:'';position:absolute;bottom:0;right:7px;width:14%;height:18%;background:repeating-conic-gradient(#c4351f 0 25%,transparent 0 50%) 0/16px 16px;opacity:.76;transform:skew(-14deg);z-index:-1}
+.track .art{flex:0 0 50%;height:100%;background-size:cover;background-position:center 18%;border:2px solid;border-radius:9px;box-shadow:inset 0 -6px 18px #5017093b}
+.track[aria-pressed=true]:after{content:'';position:absolute;top:5px;right:7px;width:7px;height:13px;border:solid #8a240e;border-width:0 4px 4px 0;transform:rotate(45deg)}
+.track strong{display:block;font-size:clamp(15px,4.55vw,22px);line-height:1.3;margin:0 0 4px;font-weight:1000}
+.track small{display:block;font:700 clamp(12px,3.42vw,15px)/1.45 var(--cn);color:#532412;border-top:2px solid #dc4821;padding-top:2px}
+#tracksMenu .gold{position:relative;flex:none;margin:4px 2% 1px;height:clamp(50px,7.3dvh,72px);font-size:clamp(21px,3.3dvh,29px);font-weight:1000;background:linear-gradient(155deg,#ffe857,#ffb81d);box-shadow:0 4px #ce3317,0 7px #261408,inset 0 0 0 3px #fff0ad;border:3px solid;border-radius:18px}
+#waterGuide{background:#fff3d6;color:#251509;padding:10px 14px;border:3px solid;border-radius:15px;font-size:14px;line-height:1.55}
+#waterGuide p{margin:3px 0}
+#waterGuide b{font-size:16px;color:#005d67}
+@media(max-width:360px){#tickets .track{gap:3%}.track .art{flex-basis:45%}.track strong{font-size:15px}.track small{font-size:12px}}
+</style><style>
+main.live nav{left:2.5%;right:2.5%;top:max(10px,env(safe-area-inset-top));height:58px;grid-template-columns:46% 1fr 42px;gap:4px;background:linear-gradient(100deg,#ffca32 0,#ffe18c 48%,#fff0cc 84%);color:#291406;border:3px solid;border-radius:18px;box-shadow:0 3px #2c150b,inset 0 0 0 2px #fff1a5;padding:0 4px;font-variant-numeric:tabular-nums;z-index:6}
+.live nav #map,.live nav #role{display:none!important}
+main #rankSheet{position:relative;display:flex;align-items:center;height:54px;gap:4px;background:transparent;border:0;padding:0;box-shadow:none;white-space:nowrap}
+#rankSheet:before{content:"";position:absolute;bottom:3px;left:3px;width:42px;height:9px;background:repeating-conic-gradient(#39221480 0 25%,transparent 0 50%) 0/10px 10px;transform:skew(-12deg)}
+#rankSheet #place{border:0;box-shadow:none;height:auto;min-width:0;transform:none;padding:0;background:transparent;align-items:baseline;font:900 italic clamp(14px,4.3vw,20px)/1 Arial;letter-spacing:-1px;margin:-4px 2px 0}
+#rankSheet #place b{font-size:clamp(33px,9.4vw,44px);color:#381309;text-shadow:1px 2px #fff3bb}
+.portrait{width:clamp(44px,13.7vw,59px);aspect-ratio:1;flex:none;background:linear-gradient(#57cdf3,#e2ffff);border:3px solid;border-radius:50%;padding:1px;box-shadow:inset 0 0 0 2px #fff4c7,0 2px #3b1b0f}
+.portrait #faceBadge{border-radius:50%}
+.growth{display:grid;gap:4px;flex:1;max-width:62px;font:900 clamp(13px,3.9vw,19px)/1.2 Arial}
+.growth strong{background:#b32710;border-radius:8px;border:2px solid #321508;color:white;padding:2px 3px}
+.growth i{height:9px;border:2px solid #422016;background:#633c29;border-radius:8px;overflow:hidden}
+.growth u{display:block;background:#5ee49e;border-radius:9px;height:100%;transition:width .25s}
+.live nav #score{grid-area:1/2;display:grid;width:100%;grid-template-columns:1fr 1fr;align-self:center;font-weight:900;color:#34140a;height:auto;min-height:0;border:none;box-shadow:none;background:none;padding:0;font-size:13px;gap:3px 4px}
+.live #score b,.live #score span{font:700 clamp(13px,3.65vw,17px)/1.2 Arial;text-align:center;white-space:nowrap}
+.live #score span{color:#2c1909;border-left:1px solid #b68b4a}
+.live #score small{font:800 12px/1.2 var(--cn);grid-column:1/-1;display:flex;align-items:center;gap:4px;white-space:nowrap}
+.live nav #score i{width:auto;height:8px;flex:1}
+.live nav #opt{grid-area:1/3;background:#3b1c0d;box-shadow:inset 0 0 0 2px #6e4022,0 2px #281408;height:40px;width:40px;min-height:0;border-radius:13px;color:white;padding:0;font-size:0}
+.live nav #opt:before{content:"";display:inline-block;width:6px;height:16px;border-inline:5px solid #fff1c4}
+#boardPeek{position:absolute;left:0;top:calc(100% + 9px);padding:11px 14px;width:min(100%,300px);background:#fff4d9;color:#26170f;border:3px solid;border-radius:15px;box-shadow:0 4px #291605;font-size:14px}
+#boardPeek div{display:flex;gap:6px;align-items:center;padding:4px 0;border-bottom:1px dashed #a78b61}
+#boardPeek span{margin-left:auto}
+#boardPeek small{display:block;margin-top:6px;font-size:13px}
+.live #radar{top:max(84px,calc(env(safe-area-inset-top) + 74px));border-color:#fff0cf;box-shadow:0 0 0 2px var(--ink),0 3px 4px #27190d61}
+.live #radar span{font:800 12px/17px var(--cn);width:20px;height:20px}
+.live #msg,.live #news{white-space:normal;text-align:center;line-height:1.4;max-width:calc(100% - 110px);font-size:14px;transform:translateX(-50%);left:43%;overflow-wrap:anywhere}
+.live #news{width:max-content;top:32%}
+.live #msg{top:23%}
+.live #routeHint{position:absolute;top:max(81px,calc(env(safe-area-inset-top) + 71px));left:10px;padding:4px 9px;border-radius:9px;font-size:13px;color:#2d130a;max-width:calc(100% - 103px);background:#fff1ce;border:2px solid;box-shadow:0 2px #291408;pointer-events:none;line-height:1.35}
+.live #meter b{font:800 13px/1.35 var(--cn);transform:none;text-align:right;white-space:nowrap}
+.live #meter{width:195px}
+.live #meter small,.live #hint2,.live #skill em{font-size:13px}
+.live #meter small{color:#47220e}
+.live #skill em{font-style:normal}
+#pause .menuBody strong{font-size:14px}
+#pause #devmode{font-size:15px}
+#pause .field select{color:#241103;background:#fff7df}
+#pause #nextRound{font-size:13px}
+#countdown:not([hidden]){font-style:normal;paint-order:stroke fill}
+#countdown.run{font-size:clamp(40px,13vw,66px);-webkit-text-stroke:3px #30160b}
+.live #meter[disabled],.live #eat[disabled],.live #skill[disabled]{opacity:1}
+@media(max-width:354px){
+ main.live nav{grid-template-columns:46% 1fr 36px;gap:3px;padding:0 2px}
+ .live nav #opt{width:35px;height:37px}
+ #rankSheet #place b{font-size:30px}
+ #rankSheet #place{font-size:13px;margin-right:0}
+ main #rankSheet{gap:2px}.live #score b,.live #score span{font-size:12px}
+ .growth strong{padding:3px 2px}
+ .live #score small{font-size:12px}
+ .live #meter{transform:scale(.95)}
+ .live #meter b{font-size:13px}
+ .live #routeHint{font-size:12px}
+ .live #news{top:32%;font-size:13px}
+ .live #radar{transform:scale(.9)}
+}
+@media(prefers-reduced-motion:reduce){.growth u{transition:none}}
+</style><dialog id="challengers" aria-labelledby="rTitle">
+ <div class="titleArt"><h2 id="rTitle">选择对手</h2><i class="flag"></i></div>
+ <button id="rivalCancel" aria-label="取消选择">×</button>
+ <section>
+ <p>指定一位对手，另外两位随机匹配</p>
+ <div id="rivalGrid"></div>
+ <div id="rivalSkill" aria-live="polite"></div>
+ <button id="rivalOK" class="gold">确认对手</button>
+ </section>
+</dialog>
+<style>
+#home .wordmark{position:absolute;top:max(9px,env(safe-area-inset-top));left:3%;width:min(50%,23dvh);transform:rotate(-4deg);filter:drop-shadow(1px 2px 0 #fff6dc)}
+#home .sheet{border-radius:21px;box-shadow:0 4px #2c170a,inset 0 0 0 3px #fffdf5,inset 0 0 0 5px #ebaf62}
+#home .sheet:before{mask-image:linear-gradient(110deg,#0005,transparent 20%,transparent 70%,#000c)}
+#castName{font-size:clamp(22px,3.25vh,32px);letter-spacing:.03em}
+#home #faces button{background:linear-gradient(155deg,#fcf5da,#f9c77f);box-shadow:0 3px #45271d,inset 0 0 0 2px #fffbea}
+#home #faces button[aria-pressed=true]{background:repeating-conic-gradient(#ffdf42 0deg 12deg,#ffb71f 12deg 24deg);outline:3px solid #ffb628}
+#home #faces [aria-pressed=true]:after{content:"";background:#ffdc24 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M4 10l4 4 8-9' fill='none' stroke='%2328140b' stroke-width='3.4'/%3E%3C/svg%3E");height:18px}
+#home .modeLine #opponent,#pause #rival{display:flex;justify-content:center;align-items:center;gap:6px;min-height:0;padding:0 4px;height:94%;width:44%;flex:none;font-size:clamp(13px,3.6vw,16px);border:2px solid;border-radius:12px;box-shadow:0 2px #2f190d;background:linear-gradient(#fffdf5,#ffedcd);white-space:nowrap}
+#pause #rival{width:100%;height:40px;box-shadow:none}
+#opponent svg,#opponent .rivalFace,#pause #rival .rivalFace{width:21px;height:21px;border-radius:50%}
+#opponent:after,#rival:after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
+#home .gold,#pause .gold,#challengers #rivalOK{background:radial-gradient(#ec7b1544 1px,transparent 1.4px) 0 0/6px 6px,linear-gradient(#ffe879,#ffd419 50%,#ffbd0a);box-shadow:inset 0 0 0 2px #ffffb8,0 4px #e94419,0 7px #2b1103}
+#home .gold:before,#pause .gold:before,.gold:after{background-size:16px 16px}
+#challengers{width:min(94%,418px);max-height:98dvh;color:#301706;background:none;padding:5px 4px 14px;overscroll-behavior:contain}
+#challengers::backdrop{background:#1e0d0bbd;backdrop-filter:blur(3px)}
+#challengers .titleArt{height:clamp(68px,10vh,92px);margin:5px auto -10px 5%;z-index:2}
+#challengers section{padding:18px 12px 17px;border-radius:21px;background:radial-gradient(#ffb44833 .8px,transparent 1.1px) 0 0/6px 6px,#fff0ce;border:3px solid;box-shadow:0 5px #2b130c}
+#challengers button{color:inherit;margin:0;min-height:0;font-weight:900;background:#fff8df}
+#challengers p{text-align:center;margin:0 0 12px;font-weight:750;font-size:14px}
+#challengers #rivalCancel{position:absolute;top:8px;right:3px;width:45px;height:45px;line-height:1;border:3px solid #271306;color:#fffbe4;background:#b52e18;border-radius:50%;box-shadow:0 0 0 2px #ffdf74;font-size:26px;z-index:3}
+#rivalGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:9px 6px}
+#rivalGrid button{display:flex;flex-direction:column;align-items:center;justify-content:end;position:relative;border:2px solid;padding:1px 0 0;box-shadow:0 2px #321709;overflow:hidden;border-radius:12px;font-size:clamp(12px,3.6vw,15px)}
+#rivalGrid .rivalFace{height:clamp(51px,8.1dvh,83px);width:auto;aspect-ratio:1}
+#rivalGrid span{display:block;width:100%;line-height:1.65;border-top:1px solid #29170688;background:#fff8e8}
+#rivalGrid button:first-child{grid-column:span 2;background:repeating-conic-gradient(#2c606a 0 12deg,#255463 12deg 24deg)}
+#rivalGrid strong{font:italic 1000 clamp(36px,6dvh,64px) Arial;color:white;text-shadow:0 3px #341706}
+#rivalGrid button[disabled]{filter:grayscale(1);opacity:.62}
+#rivalGrid button[aria-pressed=true]{background-color:#ffcf2a;outline:2px solid #f49417}
+#rivalGrid button[aria-pressed=true] span{background:#ffda25}
+#rivalGrid button[aria-pressed=true]:after{content:"";position:absolute;right:7px;top:3px;width:5px;height:11px;transform:rotate(45deg);border:solid #c8280b;border-width:0 4px 4px 0;filter:drop-shadow(1px 1px white)}
+#rivalSkill{color:#56210d;text-align:center;padding:12px 0;font-size:14px;line-height:1.45;font-weight:800}
+#challengers #rivalOK{position:relative;display:block;width:100%;height:50px;font-size:21px;border:3px solid}
+@media(max-height:660px){#challengers section{padding:15px 10px}#challengers p{margin-bottom:7px;font-size:13px}#rivalGrid{gap:7px}#rivalGrid .rivalFace{height:46px}#challengers #rivalOK{height:44px}#rivalSkill{padding:10px 0}}
+</style><style>
+#calligraphy{position:absolute;top:33%;left:44%;transform:translate(-50%,-50%);pointer-events:none;white-space:nowrap}
+#calligraphy b{display:inline-block;background:#fff5db;color:#665248;line-height:38px;width:40px;border:2px solid #32170d;border-radius:9px;box-shadow:0 3px #351708;margin:4px;text-align:center;font-size:22px}
+#calligraphy .done{color:#123a2e;background:#65e2b2}#calligraphy .writing{transform:translateY(-6px);background:#ffd534;color:#211204}
+#pause #rival i.rivalFace{background-color:#ffd36a;padding:0}
+#pause #rival{display:flex;align-items:center}
+#pause .field #rival span{padding:0;background:none}
+main.live #meter:not([hidden]){opacity:1}
+.live #eat{font-size:13px;transform:none;min-width:70px}
+#score span{font-variant-numeric:tabular-nums}
+#boardPeek div{display:flex}
+.live #hint2{border-radius:7px;white-space:nowrap;max-width:46vw;font-size:12px}
+#boardPeek{max-width:calc(100vw - 104px)}
+#boardPeek div{font-size:13px}
+@media(max-width:360px){#boardPeek{padding:9px}#boardPeek div{font-size:12px}}
+</style>
+<style>
+.poolGuide .track .art{background-image:var(--atlas)!important;background-size:207% 207%;background-position:1% 99%}
+.poolGuide [data-track="4"] .art{background-position:99% 99%}
+#home .modeLine #pickTrack,#home .modeLine #opponent{min-height:38px}
+#pause .field span{line-height:1.3}
+.live #score b{font-variant-numeric:tabular-nums}
+#rankSheet[aria-expanded=true] .portrait{outline:2px solid #fc7235}
+.live #meter b{max-width:190px}
+.live #meter b small{font-size:12px}
+@media(max-height:620px){#rivalGrid .rivalFace{height:43px}.track small{font-size:12px}}
+</style>
+<style>
+#finish.ticket .rowR span{white-space:normal;overflow-wrap:anywhere;line-height:1.38;overflow:visible}
+#finish.ticket .rowR strong{white-space:nowrap}
+#finish.ticket .rowR{grid-template-columns:21px 31px minmax(0,1fr) auto}
+#finish.ticket .rowR.mine{transform:none}
+@media(max-width:360px){#finish.ticket .rowR{font-size:13px;gap:4px}#finish.ticket .rowR svg{width:29px;height:29px}}
+@media(max-height:665px){main.live #hint2.important{display:block}}
+main.live #news{max-width:min(66%,320px)}
+</style>

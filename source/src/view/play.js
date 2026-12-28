@@ -45,7 +45,7 @@ function prop(p,id,a,b,c,s,r=0){
 function beep(freq,dur=.09,end=freq*.6){if(!sound)return
  let ac=audio??=new AudioContext(),o=ac.createOscillator(),v=ac.createGain(),t=ac.currentTime;o.frequency.value=freq;o.frequency.exponentialRampToValueAtTime(end,t+dur);v.gain.value=.07;v.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(v).connect(ac.destination);o.start();o.stop(t+dur)}
 function say(s){$('#msg').textContent=s;lastMsg=clock+1.35}
-const maps=['红旗市场','麻田村','天空之城','西贡沙滩','维多利亚港'],skills=['肌肉鹿','猛虎连扑','百味','打印农场','全景快门','双机','中央空调','六竿','弹力气带','审判官','超频','伪装','飞翔','钟楼夜幕']
+const maps=['红旗市场','深圳天空之城','长沙麻田村','西贡沙滩','维多利亚港'],skills=['肌肉鹿','猛虎连扑','百味','打印农场','全景快门','双机','中央空调','六竿','弹力气带','审判官','超频','伪装','飞翔','钟楼夜幕']
 maps.forEach((s,i)=>$('#map').add(new Option(s,i)))
 roles.forEach((r,i)=>$('#role').add(new Option(r[2],i)))
 const shops=['ruyi','yuanji','duola','wonton','feiyi','pot','jiliu','zhong','cake','mixue','yulin']
@@ -56,6 +56,7 @@ function build(){
  pendingProps=[];street.clear();events=[];scene.background=new T.Color(mapColor[theme]);scene.fog=new T.Fog(mapColor[theme],14,48)
  const asphaltBase=shape(street,road[theme],0,-.11,-20,6.4,.2,64)
  if(theme===0)marketStart(asphaltBase)
+ if(!demo&&theme!==0){path=group(street);buildCoast(asphaltBase);return}
  shape(street,[0xc6b395,0x9bb34e,0x86a6ad,0x44bec7,0x225282][theme],0,-.24,-20,120,.25,80)
  path=group(street)
  for(let i=0;i<24;i++){
@@ -172,7 +173,7 @@ function tumble(){
  o.scale.setScalar((1-k)*(.22+.065*(i%3)))
  })
  fallTag.hidden=false;fallTag.style.setProperty('--done',Math.min(100,t/1.6*100)+'%')
- fallTag.textContent=(t<.34?'绊倒':t<1.09?'倒地':'起身')+' · '+(fall*.05).toFixed(1)+' 秒'
+ fallTag.textContent=(!demo&&race.swimming?'失速':t<.34?'绊倒':t<1.09?'倒地':'起身')+' · '+(fall*.05).toFixed(1)+' 秒'
 }
 function reset(){if(!demo)return phase==='init'?enterHome():launch();fall=guard=0;clock=distance=x=y=vy=slow=bump=lane=score=0;bag='';build();clearSkill();say(maps[theme])}
 $('#map').onchange=e=>{theme=+e.target.value;reset()}
@@ -226,7 +227,7 @@ function step(){
  if(k==='wet'){slow=1;say('湿沙减速')}else if(timer&&index===0){e.node.visible=false;say('撞碎障碍')}else trip(e)
  }else if(k==='lantern')say(['金灯 · 加速','绿灯 · 节食','蓝灯 · 冷却'][lane+1])
  else if(!bag){bag=k==='dumpling'?'饺子':k==='dorayaki'?'铜锣烧':'餐食';e.node.visible=false;say('入包 · '+bag);beep(750)}
- else say('背包已满 · 点下方食物吃掉腾格')
+ else say('背包已满 · 点左下角进食')
  }
  if(wasDown&&--fall===0){guard=30;say("起身保护 · 1.5 秒")}
  if(timer){timer=Math.max(0,timer-dt);if(!timer){clearSkill();scene.background.set(mapColor[theme])}}
