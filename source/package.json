@@ -1,0 +1,23 @@
+{
+  "name": "deerdeergo",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "test": "node src/core/race-test.cjs",
+    "build": "node scripts/build.cjs && node scripts/street.cjs",
+    "pages": "node scripts/build.cjs --pages && node scripts/street.cjs && node scripts/pages.cjs",
+    "mobile": "node scripts/mobile.mjs && npm run pages"
+  },
+  "dependencies": {
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
+    "esbuild": "0.28.1",
+    "meshoptimizer": "^1.3.0",
+    "qrcode": "^1.5.4",
+    "sharp": "^0.35.6"
+  }
+}
